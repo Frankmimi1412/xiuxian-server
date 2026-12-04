@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>修仙模擬器 — 後臺管理系統</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Microsoft JhengHei", sans-serif; }
+    body { margin: 0; background: #12151f; color: #f1f5f9; }
+    .login-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .login-card {
+      width: 100%; max-width: 400px; background: #1e2436; border: 1px solid #f5c518;
+      border-radius: 12px; padding: 28px; box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+    .login-card h1 { margin: 0 0 8px; font-size: 22px; color: #f5c518; text-align: center; }
+    .login-card p { margin: 0 0 20px; font-size: 13px; color: #94a3b8; text-align: center; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; margin-bottom: 6px; color: #cbd5e1; }
+    .field input, .field select {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334155;
+      background: #0f172a; color: #fff; font-size: 14px;
+    }
+    button {
+      cursor: pointer; border: none; border-radius: 8px; padding: 9px 14px;
+      font-size: 13px; font-weight: 600; transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.88; }
+    .btn-primary { width: 100%; padding: 11px; background: #eab308; color: #0f172a; font-size: 15px; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-red { background: #dc2626; color: #fff; }
+    .btn-blue { background: #2563eb; color: #fff; }
+    .btn-gray { background: #475569; color: #fff; }
+    .err-msg { color: #f87171; font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+    .dashboard { display: none; max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; background: #1e2436; padding: 16px 20px; border-radius: 12px;
+      border: 1px solid #334155; margin-bottom: 20px;
+    }
+    .topbar h2 { margin: 0; font-size: 20px; color: #f5c518; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px; margin-bottom: 20px;
+    }
+    .stat-card {
+      background: #1e2436; border: 1px solid #334155; border-radius: 10px; padding: 16px;
+    }
+    .stat-card .label { font-size: 12px; color: #94a3b8; }
+    .stat-card .val { font-size: 24px; font-weight: 700; color: #f5c518; margin-top: 6px; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .panel {
+      background: #1e2436; border: 1px solid #334155; border-radius: 12px; padding: 18px;
+      margin-bottom: 20px; display: none;
+    }
+    .panel.active { display: block; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid #334155; text-align: left; }
+    th { color: #f5c518; background: #161b2b; }
+    .badge-on { color: #4ade80; font-weight: 700; }
+    .badge-off { color: #94a3b8; }
+    .badge-ban { color: #f87171; font-weight: 700; }
+    .inline-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+    .inline-form input, .inline-form select {
+      width: auto; min-width: 120px; padding: 7px 10px; border-radius: 6px;
+      border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 13px;
+    }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; background: #16a34a; color: #fff;
+      padding: 12px 18px; border-radius: 8px; font-size: 13px; display: none; z-index: 99;
+    }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <h1>🛡️ 修仙後臺管理登入</h1>
+      <p>請輸入管理員帳號與密碼以管理玩家與交易所</p>
+      <div class="field">
+        <label>管理員帳號（Email）</label>
+        <input id="adminEmail" type="email" value="frankmimi1412@gmail.com" />
+      </div>
+      <div class="field">
+        <label>管理員密碼</label>
+        <input id="adminPassword" type="password" placeholder="請輸入管理員密碼" />
+      </div>
+      <button class="btn-primary" onclick="loginAdmin()">登入後臺</button>
+      <div id="loginErr" class="err-msg"></div>
+    </div>
+  </div>
+
+  <div id="dashView" class="dashboard">
+    <div class="topbar">
+      <div>
+        <h2>⚔️ 修仙模擬器 — 後臺管理中心</h2>
+        <div id="adminBadge" style="font-size:12px;color:#94a3b8;margin-top:4px;"></div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn-blue" onclick="refreshAll()">重新整理</button>
+        <button class="btn-gray" onclick="logoutAdmin()">登出</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card"><div class="label">註冊玩家帳號數</div><div id="statAccounts" class="val">0</div></div>
+      <div class="stat-card"><div class="label">目前在線人數</div><div id="statOnline" class="val">0</div></div>
+      <div class="stat-card"><div class="label">交易所上架中掛單</div><div id="statActiveListings" class="val">0</div></div>
+      <div class="stat-card"><div class="label">歷史掛單總數</div><div id="statTotalListings" class="val">0</div></div>
+    </div>
+
+    <div class="tabs">
+      <button id="tabBtnPlayers" class="btn-primary" style="width:auto;" onclick="switchTab('players')">👤 玩家管理</button>
+      <button id="tabBtnMarket" class="btn-gray" onclick="switchTab('market')">🏪 交易所管理</button>
+      <button id="tabBtnLogs" class="btn-gray" onclick="switchTab('logs')">📜 操作紀錄</button>
+    </div>
+
+    <div id="panelPlayers" class="panel active">
+      <h3 style="margin-top:0;color:#f5c518;">快速調整玩家金幣 / 卡牌 / 封鎖</h3>
+      <div class="inline-form" style="margin-bottom:16px;">
+        <select id="targetPlayerSelect"></select>
+        <input id="goldDeltaInput" type="number" placeholder="金幣增減 (如 1000)" />
+        <input id="attackSetInput" type="number" placeholder="設定攻擊力" />
+        <button class="btn-green" onclick="applyPlayerUpdate()">套用數值</button>
+        <select id="cardSelect">
+          <option value="練氣卡">練氣卡</option>
+          <option value="築基卡">築基卡</option>
+          <option value="金丹卡">金丹卡</option>
+          <option value="元嬰卡">元嬰卡</option>
+          <option value="化神卡">化神卡</option>
+          <option value="煉虛卡">煉虛卡</option>
+          <option value="九轉鳳凰卡">九轉鳳凰卡</option>
+        </select>
+        <input id="cardDeltaInput" type="number" value="1" style="width:80px;min-width:80px;" />
+        <button class="btn-blue" onclick="applyCardChange()">調整卡牌</button>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>玩家 ID</th>
+              <th>法號</th>
+              <th>狀態</th>
+              <th>境界</th>
+              <th>攻擊</th>
+              <th>血量</th>
+              <th>金幣</th>
+              <th>卡牌持有</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="playersTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="panelMarket" class="panel">
+      <h3 style="margin-top:0;color:#f5c518;">交易所掛單列表（可強制下架違規掛單）</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>掛單編號</th>
+              <th>卡牌</th>
+              <th>售價</th>
+              <th>賣家</th>
+              <th>狀態</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="marketTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="panelLogs" class="panel">
+      <h3 style="margin-top:0;color:#f5c518;">管理員操作紀錄</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>時間</th>
+              <th>管理員</th>
+              <th>動作</th>
+              <th>明細</th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let adminToken = "";
+    let currentAdminEmail = "";
+
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.background = isErr ? "#dc2626" : "#16a34a";
+      el.style.display = "block";
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    async function loginAdmin() {
+      const email = document.getElementById("adminEmail").value.trim();
+      const password = document.getElementById("adminPassword").value;
+      const errEl = document.getElementById("loginErr");
+      errEl.textContent = "";
+
+      try {
+        const res = await fetch("/api/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          errEl.textContent = data.error || "登入失敗";
+          return;
+        }
+        adminToken = data.token;
+        currentAdminEmail = data.admin.email;
+        document.getElementById("adminBadge").textContent = "目前登入管理員：" + currentAdminEmail;
+        document.getElementById("loginView").style.display = "none";
+        document.getElementById("dashView").style.display = "block";
+        await refreshAll();
+      } catch (e) {
+        errEl.textContent = "無法連線至伺服器";
+      }
+    }
+
+    async function logoutAdmin() {
+      if (adminToken) {
+        await fetch("/api/admin/logout", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + adminToken },
+        }).catch(() => {});
+      }
+      adminToken = "";
+      document.getElementById("dashView").style.display = "none";
+      document.getElementById("loginView").style.display = "flex";
+    }
+
+    function switchTab(tab) {
+      ["players", "market", "logs"].forEach((t) => {
+        document.getElementById("panel" + t[0].toUpperCase() + t.slice(1)).classList.toggle("active", t === tab);
+        const btn = document.getElementById("tabBtn" + t[0].toUpperCase() + t.slice(1));
+        btn.className = t === tab ? "btn-primary" : "btn-gray";
+        btn.style.width = t === tab ? "auto" : "";
+      });
+    }
+
+    async function refreshAll() {
+      const res = await fetch("/api/admin/overview", {
+        headers: { Authorization: "Bearer " + adminToken },
+      });
+      if (res.status === 401) {
+        logoutAdmin();
+        return;
+      }
+      const data = await res.json();
+      if (!data.ok) return;
+
+      document.getElementById("statAccounts").textContent = data.stats.totalAccounts;
+      document.getElementById("statOnline").textContent = data.stats.onlinePlayers;
+      document.getElementById("statActiveListings").textContent = data.stats.activeListings;
+      document.getElementById("statTotalListings").textContent = data.stats.totalListings;
+
+      const selectEl = document.getElementById("targetPlayerSelect");
+      const prevVal = selectEl.value;
+      selectEl.innerHTML = data.players
+        .map((p) => `<option value="${p.playerId}">${p.name} (${p.playerId})</option>`)
+        .join("");
+      if (prevVal) selectEl.value = prevVal;
+
+      const pBody = document.getElementById("playersTableBody");
+      pBody.innerHTML = data.players
+        .map((p) => {
+          const cardsText = Object.entries(p.inventory || {})
+            .filter(([, cnt]) => cnt > 0)
+            .map(([k, v]) => `${k}x${v}`)
+            .join(", ") || "無";
+          const statusBadge = p.isBanned
+            ? `<span class="badge-ban">已封鎖</span>`
+            : p.isOnline
+            ? `<span class="badge-on">在線</span>`
+            : `<span class="badge-off">離線</span>`;
+          return `
+            <tr>
+              <td>${p.playerId}</td>
+              <td>${p.name}</td>
+              <td>${statusBadge}</td>
+              <td>${p.realm}</td>
+              <td>${p.attack}</td>
+              <td>${p.hp}/${p.maxHp}</td>
+              <td>${p.gold}</td>
+              <td>${cardsText}</td>
+              <td>
+                <button class="${p.isBanned ? "btn-green" : "btn-red"}" onclick="toggleBan('${p.playerId}', ${!p.isBanned})">
+                  ${p.isBanned ? "解鎖" : "封鎖"}
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      const mBody = document.getElementById("marketTableBody");
+      mBody.innerHTML = data.listings
+        .map((l) => `
+          <tr>
+            <td>${l.listingId}</td>
+            <td>${l.itemName}</td>
+            <td>${l.price}</td>
+            <td>${l.sellerName}</td>
+            <td>${l.status}</td>
+            <td>
+              ${l.status === "ACTIVE"
+                ? `<button class="btn-red" onclick="forceCancel('${l.listingId}')">強制下架</button>`
+                : "-"}
+            </td>
+          </tr>
+        `)
+        .join("");
+
+      const lBody = document.getElementById("logsTableBody");
+      lBody.innerHTML = data.logs
+        .map((log) => `
+          <tr>
+            <td>${log.time}</td>
+            <td>${log.adminEmail}</td>
+            <td>${log.action}</td>
+            <td>${log.detail}</td>
+          </tr>
+        `)
+        .join("");
+    }
+
+    async function applyPlayerUpdate() {
+      const playerId = document.getElementById("targetPlayerSelect").value;
+      const goldRaw = document.getElementById("goldDeltaInput").value;
+      const atkRaw = document.getElementById("attackSetInput").value;
+
+      const payload = { playerId };
+      if (goldRaw !== "") payload.goldDelta = Number(goldRaw);
+      if (atkRaw !== "") payload.attackSet = Number(atkRaw);
+
+      const res = await fetch("/api/admin/player/update", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + adminToken,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast("已更新玩家數值");
+        document.getElementById("goldDeltaInput").value = "";
+        document.getElementById("attackSetInput").value = "";
+        refreshAll();
+      } else {
+        showToast(data.error || "更新失敗", true);
+      }
+    }
+
+    async function applyCardChange() {
+      const playerId = document.getElementById("targetPlayerSelect").value;
+      const cardName = document.getElementById("cardSelect").value;
+      const delta = Number(document.getElementById("cardDeltaInput").value);
+
+      const res = await fetch("/api/admin/player/card", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + adminToken,
+        },
+        body: JSON.stringify({ playerId, cardName, delta }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast("已調整卡牌數量");
+        refreshAll();
+      } else {
+        showToast(data.error || "調整失敗", true);
+      }
+    }
+
+    async function toggleBan(playerId, nextBanned) {
+      const res = await fetch("/api/admin/player/update", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + adminToken,
+        },
+        body: JSON.stringify({ playerId, isBanned: nextBanned }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(nextBanned ? "已封鎖玩家" : "已解除封鎖");
+        refreshAll();
+      } else {
+        showToast(data.error || "操作失敗", true);
+      }
+    }
+
+    async function forceCancel(listingId) {
+      const res = await fetch("/api/admin/market/force_cancel", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + adminToken,
+        },
+        body: JSON.stringify({ listingId }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast("已強制下架並退回卡牌");
+        refreshAll();
+      } else {
+        showToast(data.error || "下架失敗", true);
+      }
+    }
+  </script>
+</body>
+</html>
