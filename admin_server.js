@@ -1014,6 +1014,24 @@ setInterval(() => {
   }
 }, TICK_MS);
 
+// 首頁路由：避免直接存取 / 顯示「無法獲取 /」
+app.get("/", (req, res) => {
+  res.type("html").send(`
+    <!doctype html>
+    <html lang="zh-Hant">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>修仙模擬器伺服器</title>
+    </head>
+    <body style="font-family: sans-serif; padding: 2rem;">
+      <h1>修仙模擬器伺服器運作中</h1>
+      <p>後臺管理中心請前往 <a href="/admin">/admin</a>。</p>
+    </body>
+    </html>
+  `);
+});
+
 // 提供簡易後臺管理網頁
 app.get("/admin", (req, res) => {
   res.sendFile(path.join(__dirname, "admin.html"));
