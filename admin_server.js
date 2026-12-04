@@ -12,7 +12,7 @@ app.use(express.json());
 const PORT = process.env.PORT || 3000;
 const WORLD_WIDTH = 10000;
 const WORLD_HEIGHT = 10000;
-const MONSTER_COUNT = 25;
+const MONSTER_COUNT = 50;
 
 // ---------------------------------------------------------------------------
 // 管理員帳號密碼與 Token 設定
@@ -543,6 +543,7 @@ app.post("/api/admin/market/force_cancel", requireAdmin, (req, res) => {
   addAuditLog(req.admin.email, "下架掛單", detail);
   return res.json({ ok: true, detail });
 });
+
 // 後臺動態設定場上怪物總數（可增加或減少）
 app.post("/api/admin/monsters/set", requireAdmin, (req, res) => {
   const targetCount = Math.floor(Number((req.body && req.body.count) ?? MONSTER_COUNT));
@@ -578,6 +579,7 @@ app.post("/api/admin/monsters/set", requireAdmin, (req, res) => {
   addAuditLog(req.admin.email, "調整怪物數量", detail);
   return res.json({ ok: true, count: monsters.length, detail });
 });
+
 // ---------------------------------------------------------------------------
 // 5. 玩家端交易所 REST API
 // ---------------------------------------------------------------------------
