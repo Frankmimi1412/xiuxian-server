@@ -1,0 +1,1140 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>修仙模擬器 — 線上遊玩</title>
+  <style>
+    :root {
+      --bg-dark: #0b0f17;
+      --panel-bg: rgba(17, 24, 39, 0.88);
+      --panel-border: rgba(148, 163, 184, 0.22);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-gold: #fbbf24;
+      --accent-cyan: #38bdf8;
+      --accent-green: #34d399;
+      --accent-red: #f87171;
+      --accent-purple: #c084fc;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    }
+
+    /* 登入遮罩 */
+    #loginOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 25%, rgba(56, 189, 248, 0.16), rgba(11, 15, 23, 0.96) 70%);
+      padding: 20px;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 28px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(12px);
+    }
+
+    .login-card h1 {
+      margin: 0 0 6px;
+      font-size: 1.5rem;
+      letter-spacing: 0.04em;
+      color: var(--accent-gold);
+    }
+
+    .login-card p.desc {
+      margin: 0 0 20px;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text-main);
+      font-size: 0.95rem;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .form-group input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+      padding: 12px;
+      font-size: 1rem;
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #d97706, #fbbf24);
+      color: #0f172a;
+    }
+
+    .btn-purple {
+      background: linear-gradient(135deg, #7e22ce, #c084fc);
+      color: #fff;
+    }
+
+    .btn-ghost {
+      background: rgba(51, 65, 85, 0.65);
+      color: var(--text-main);
+      border: 1px solid var(--panel-border);
+    }
+
+    .btn-danger {
+      background: rgba(220, 38, 38, 0.85);
+      color: #fff;
+    }
+
+    /* 主畫布 */
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* 頂部狀態列 */
+    .hud-top {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .hud-card {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.88rem;
+    }
+
+    .stat-item strong {
+      color: var(--accent-gold);
+      margin-left: 4px;
+    }
+
+    .hp-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 150px;
+    }
+
+    .hp-track {
+      flex: 1;
+      height: 10px;
+      background: rgba(30, 41, 59, 0.95);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ef4444, #22c55e);
+      transition: width 0.12s linear;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--panel-border);
+    }
+
+    .status-pill.connected {
+      color: var(--accent-green);
+      border-color: rgba(52, 211, 153, 0.4);
+    }
+
+    .status-pill.disconnected {
+      color: var(--accent-red);
+      border-color: rgba(248, 113, 113, 0.4);
+    }
+
+    /* 通知訊息列 */
+    #notifyBox {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      max-width: 90vw;
+    }
+
+    .notify-toast {
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: var(--text-main);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      animation: fadeToast 3.2s forwards;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    @keyframes fadeToast {
+      0% { opacity: 0; transform: translateY(-6px); }
+      12% { opacity: 1; transform: translateY(0); }
+      82% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-6px); }
+    }
+
+    /* 底部操作提示與觸控搖桿 */
+    .hud-bottom {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .controls-hint {
+      pointer-events: auto;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      max-width: 460px;
+    }
+
+    .pad-grid {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 6px;
+    }
+
+    .pad-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      background: rgba(17, 24, 39, 0.88);
+      color: var(--text-main);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pad-btn:active {
+      background: rgba(56, 189, 248, 0.3);
+    }
+
+    .pad-empty {
+      visibility: hidden;
+    }
+
+    /* 抽屜/彈窗面板 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 680px;
+      max-height: 84vh;
+      overflow-y: auto;
+      background: #111827;
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .inv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .inv-card {
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+    }
+
+    .market-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid var(--panel-border);
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+    }
+
+    .list-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--panel-border);
+    }
+
+    .list-form select, .list-form input {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--panel-border);
+      background: #0f172a;
+      color: var(--text-main);
+      font-size: 0.88rem;
+    }
+
+    .class-choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .class-box {
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--panel-border);
+      background: rgba(30, 41, 59, 0.65);
+      text-align: center;
+    }
+
+    @media (max-width: 640px) {
+      .stats-bar {
+        gap: 8px;
+        font-size: 0.8rem;
+      }
+      .controls-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 進場登入畫面 -->
+  <div id="loginOverlay">
+    <div class="login-card">
+      <h1>修仙模擬器</h1>
+      <p class="desc">輸入道號與伺服器位址即可進入修仙界，與其他道友一同修煉、突破與交易。</p>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="playerNameInput">道號（玩家名稱）</label>
+          <input id="playerNameInput" type="text" maxlength="16" placeholder="例如：清風道友" required />
+        </div>
+        <div class="form-group">
+          <label for="playerIdInput">道籍 ID（留空自動生成並記住）</label>
+          <input id="playerIdInput" type="text" maxlength="32" placeholder="可自訂或留空" />
+        </div>
+        <div class="form-group">
+          <label for="serverUrlInput">伺服器位址</label>
+          <input id="serverUrlInput" type="url" required />
+        </div>
+        <button type="submit" class="btn btn-primary" id="joinBtn">踏入修仙界</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 遊戲世界畫布 -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 頂部 HUD -->
+  <div class="hud-top">
+    <div class="hud-card stats-bar">
+      <div><strong id="hudName">-</strong> (<span id="hudRealm">凡人</span>)</div>
+      <div class="hp-wrap">
+        <span>氣血</span>
+        <div class="hp-track"><div class="hp-fill" id="hudHpBar"></div></div>
+        <span id="hudHpText">0/0</span>
+      </div>
+      <div class="stat-item">攻擊<strong id="hudAttack">1</strong></div>
+      <div class="stat-item">金幣<strong id="hudGold">0</strong></div>
+      <div class="stat-item">在線<strong id="hudOnline">0</strong></div>
+    </div>
+
+    <div class="hud-card top-actions">
+      <span id="connStatus" class="status-pill disconnected">未連線</span>
+      <button type="button" class="btn btn-gold" id="breakthroughBtn">突破境界</button>
+      <button type="button" class="btn btn-ghost" id="pvpToggleBtn">PvP：開</button>
+      <button type="button" class="btn btn-purple" id="bagBtn">行囊</button>
+      <button type="button" class="btn btn-ghost" id="marketBtn">交易所</button>
+      <a class="btn btn-ghost" href="/admin" style="text-decoration:none;">後臺</a>
+    </div>
+  </div>
+
+  <!-- 系統通知 -->
+  <div id="notifyBox"></div>
+
+  <!-- 底部操作列 -->
+  <div class="hud-bottom">
+    <div class="hud-card controls-hint">
+      操作方式：<strong>WASD / 方向鍵</strong> 移動；點擊畫面上的<strong>其他玩家</strong>可發動近戰攻擊（PvP）；靠近妖獸會自動交戰並獲得金幣與突破卡。
+    </div>
+    <div class="pad-grid" aria-label="方向控制">
+      <div class="pad-empty"></div>
+      <button type="button" class="pad-btn" data-dx="0" data-dy="-1">▲</button>
+      <div class="pad-empty"></div>
+      <button type="button" class="pad-btn" data-dx="-1" data-dy="0">◀</button>
+      <button type="button" class="pad-btn" data-dx="0" data-dy="0">●</button>
+      <button type="button" class="pad-btn" data-dx="1" data-dy="0">▶</button>
+      <div class="pad-empty"></div>
+      <button type="button" class="pad-btn" data-dx="0" data-dy="1">▼</button>
+      <div class="pad-empty"></div>
+    </div>
+  </div>
+
+  <!-- 行囊彈窗 -->
+  <div class="modal-backdrop" id="bagModal">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2>行囊與修為</h2>
+        <button type="button" class="btn btn-ghost" data-close="bagModal">關閉</button>
+      </div>
+      <p style="margin-top:0;color:var(--text-muted);font-size:0.88rem;">
+        座標：<span id="bagCoords">5000, 5000</span>｜流派：<span id="bagClass">未擇道</span>
+      </p>
+      <div class="inv-grid" id="invGrid"></div>
+    </div>
+  </div>
+
+  <!-- 交易所彈窗 -->
+  <div class="modal-backdrop" id="marketModal">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2>修仙交易所</h2>
+        <button type="button" class="btn btn-ghost" data-close="marketModal">關閉</button>
+      </div>
+      <form class="list-form" id="listCardForm">
+        <select id="sellCardSelect">
+          <option value="練氣卡">練氣卡</option>
+          <option value="築基卡">築基卡</option>
+          <option value="金丹卡">金丹卡</option>
+          <option value="元嬰卡">元嬰卡</option>
+          <option value="化神卡">化神卡</option>
+          <option value="煉虛卡">煉虛卡</option>
+          <option value="九轉鳳凰卡">九轉鳳凰卡</option>
+        </select>
+        <input id="sellPriceInput" type="number" min="1" max="1000000000000" placeholder="售價（金幣）" required />
+        <button type="submit" class="btn btn-gold">上架出售</button>
+      </form>
+      <div id="marketListContainer"></div>
+    </div>
+  </div>
+
+  <!-- 築基擇道彈窗 -->
+  <div class="modal-backdrop" id="classModal">
+    <div class="modal-panel" style="max-width:460px;">
+      <div class="modal-header">
+        <h2>築基關鍵 — 選擇修煉流派</h2>
+      </div>
+      <p style="margin:0;color:var(--text-muted);font-size:0.9rem;">
+        你已凝練築基根基，請選擇未來修煉方向：
+      </p>
+      <div class="class-choices">
+        <div class="class-box">
+          <h3 style="margin:0 0 8px;color:var(--accent-cyan);">劍修</h3>
+          <p style="font-size:0.82rem;color:var(--text-muted);margin:0 0 12px;">御劍凌厲，攻勢銳利。</p>
+          <button type="button" class="btn btn-primary" id="chooseSwordBtn">選為劍修</button>
+        </div>
+        <div class="class-box">
+          <h3 style="margin:0 0 8px;color:var(--accent-green);">體修</h3>
+          <p style="font-size:0.82rem;color:var(--text-muted);margin:0 0 12px;">肉身成聖，氣血上限提升至 900。</p>
+          <button type="button" class="btn btn-gold" id="chooseBodyBtn">選為體修</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隕落重生彈窗 -->
+  <div class="modal-backdrop" id="deathModal">
+    <div class="modal-panel" style="max-width:440px;text-align:center;">
+      <div class="modal-header">
+        <h2 style="color:var(--accent-red);">道消身隕</h2>
+      </div>
+      <p id="deathReason" style="color:var(--text-muted);margin:0 0 16px;">你在修仙界中力竭隕落。</p>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button type="button" class="btn btn-gold" id="revivePhoenixBtn">使用【九轉鳳凰卡】原地重塑真身</button>
+        <button type="button" class="btn btn-danger" id="reviveNormalBtn">散功重修（回到凡人並重生於中央）</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const CARD_ORDER = [
+      "練氣卡",
+      "築基卡",
+      "金丹卡",
+      "元嬰卡",
+      "化神卡",
+      "煉虛卡",
+      "九轉鳳凰卡",
+    ];
+
+    const state = {
+      socket: null,
+      connected: false,
+      socketId: null,
+      world: { width: 10000, height: 10000 },
+      player: null,
+      players: [],
+      monsters: [],
+      listings: [],
+      onlineCount: 0,
+      keys: new Set(),
+      padDir: { dx: 0, dy: 0 },
+      lastSentMove: { dx: 0, dy: 0 },
+    };
+
+    const loginOverlay = document.getElementById("loginOverlay");
+    const loginForm = document.getElementById("loginForm");
+    const playerNameInput = document.getElementById("playerNameInput");
+    const playerIdInput = document.getElementById("playerIdInput");
+    const serverUrlInput = document.getElementById("serverUrlInput");
+    const joinBtn = document.getElementById("joinBtn");
+    const connStatus = document.getElementById("connStatus");
+    const notifyBox = document.getElementById("notifyBox");
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // 載入儲存的設定
+    serverUrlInput.value = localStorage.getItem("xiuxian_server_url") || window.location.origin;
+    playerNameInput.value = localStorage.getItem("xiuxian_player_name") || "";
+    playerIdInput.value = localStorage.getItem("xiuxian_player_id") || "";
+
+    function notify(text) {
+      const el = document.createElement("div");
+      el.className = "notify-toast";
+      el.textContent = text;
+      notifyBox.appendChild(el);
+      setTimeout(() => el.remove(), 3300);
+    }
+
+    function setConnected(flag) {
+      state.connected = flag;
+      connStatus.textContent = flag ? "已連線" : "未連線";
+      connStatus.className = "status-pill " + (flag ? "connected" : "disconnected");
+    }
+
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function openModal(id) {
+      document.getElementById(id).classList.add("open");
+      if (id === "marketModal") {
+        refreshMarket();
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    document.querySelectorAll("[data-close]").forEach((btn) => {
+      btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close")));
+    });
+
+    function renderHud() {
+      const p = state.player;
+      if (!p) return;
+
+      document.getElementById("hudName").textContent = p.name;
+      document.getElementById("hudRealm").textContent = p.realm;
+      document.getElementById("hudAttack").textContent = p.attack;
+      document.getElementById("hudGold").textContent = Number(p.gold || 0).toLocaleString();
+      document.getElementById("hudOnline").textContent = state.onlineCount;
+
+      const maxHp = Math.max(1, Number(p.maxHp || 1));
+      const hp = Math.max(0, Math.min(maxHp, Number(p.hp || 0)));
+      const pct = Math.round((hp / maxHp) * 100);
+      document.getElementById("hudHpBar").style.width = pct + "%";
+      document.getElementById("hudHpText").textContent = `${Math.round(hp)}/${Math.round(maxHp)}`;
+
+      const pvpBtn = document.getElementById("pvpToggleBtn");
+      pvpBtn.textContent = p.pvpEnabled ? "PvP：開" : "PvP：關";
+
+      document.getElementById("bagCoords").textContent = `${Math.round(p.x)}, ${Math.round(p.y)}`;
+      document.getElementById("bagClass").textContent = p.playerClass || "未擇道";
+
+      const invGrid = document.getElementById("invGrid");
+      invGrid.innerHTML = "";
+      CARD_ORDER.forEach((card) => {
+        const count = (p.inventory && p.inventory[card]) || 0;
+        const box = document.createElement("div");
+        box.className = "inv-card";
+        box.innerHTML = `<span>${card}</span><strong>${count} 張</strong>`;
+        invGrid.appendChild(box);
+      });
+
+      if (p.isDead) {
+        document.getElementById("revivePhoenixBtn").disabled = !((p.inventory && p.inventory["九轉鳳凰卡"]) > 0);
+        openModal("deathModal");
+      } else {
+        closeModal("deathModal");
+      }
+    }
+
+    function renderMarket() {
+      const container = document.getElementById("marketListContainer");
+      const myId = state.player ? state.player.playerId : null;
+      const active = state.listings || [];
+
+      if (!active.length) {
+        container.innerHTML = `<p style="color:var(--text-muted);font-size:0.9rem;">目前交易所沒有上架中的卡牌。</p>`;
+        return;
+      }
+
+      container.innerHTML = "";
+      active.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "market-row";
+        const isMine = myId && item.sellerId === myId;
+        const actionHtml = isMine
+          ? `<button type="button" class="btn btn-ghost" data-cancel="${item.listingId}">下架</button>`
+          : `<button type="button" class="btn btn-gold" data-buy="${item.listingId}">購買</button>`;
+
+        row.innerHTML = `
+          <div>
+            <strong>${item.itemName}</strong>
+            <span style="color:var(--accent-gold);margin-left:8px;">${Number(item.price).toLocaleString()} 金幣</span>
+            <div style="font-size:0.78rem;color:var(--text-muted);">賣家：${item.sellerName}</div>
+          </div>
+          <div>${actionHtml}</div>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll("[data-buy]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const listingId = btn.getAttribute("data-buy");
+          if (state.socket && state.connected) {
+            state.socket.emit("market:buy", { listingId });
+          }
+        });
+      });
+
+      container.querySelectorAll("[data-cancel]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const listingId = btn.getAttribute("data-cancel");
+          if (state.socket && state.connected) {
+            state.socket.emit("market:cancel", { listingId });
+          }
+        });
+      });
+    }
+
+    async function refreshMarket() {
+      const baseUrl = (serverUrlInput.value || window.location.origin).replace(/\/+$/, "");
+      try {
+        const res = await fetch(`${baseUrl}/api/market`);
+        const data = await res.json();
+        if (data && data.ok) {
+          state.listings = data.listings || [];
+          renderMarket();
+        }
+      } catch (_) {
+        renderMarket();
+      }
+    }
+
+    function connectToServer(serverUrl, name, customId) {
+      const cleanUrl = serverUrl.trim().replace(/\/+$/, "");
+      localStorage.setItem("xiuxian_server_url", cleanUrl);
+      localStorage.setItem("xiuxian_player_name", name);
+      if (customId) {
+        localStorage.setItem("xiuxian_player_id", customId);
+      }
+
+      if (state.socket) {
+        state.socket.removeAllListeners();
+        state.socket.disconnect();
+      }
+
+      joinBtn.disabled = true;
+      joinBtn.textContent = "連線中...";
+
+      const sock = io(cleanUrl, {
+        transports: ["websocket", "polling"],
+        reconnection: true,
+        reconnectionAttempts: 10,
+        reconnectionDelay: 1200,
+      });
+      state.socket = sock;
+
+      sock.on("connect", () => {
+        setConnected(true);
+        const savedId = customId || localStorage.getItem("xiuxian_player_id") || "";
+        sock.emit("player:join", {
+          playerId: savedId || undefined,
+          name,
+        });
+      });
+
+      sock.on("disconnect", () => {
+        setConnected(false);
+        notify("⚠️ 與修仙伺服器中斷連線，正在嘗試重連...");
+      });
+
+      sock.on("connect_error", () => {
+        setConnected(false);
+        joinBtn.disabled = false;
+        joinBtn.textContent = "踏入修仙界";
+        notify("❌ 無法連上伺服器，請確認網址或伺服器狀態");
+      });
+
+      sock.on("game:init", (payload) => {
+        state.socketId = payload.socketId;
+        state.world = payload.world || state.world;
+        state.player = payload.player;
+        if (payload.player && payload.player.playerId) {
+          localStorage.setItem("xiuxian_player_id", payload.player.playerId);
+          playerIdInput.value = payload.player.playerId;
+        }
+        state.players = payload.players || [];
+        state.monsters = payload.monsters || [];
+        state.listings = payload.listings || [];
+        state.onlineCount = state.players.length || 1;
+
+        joinBtn.disabled = false;
+        joinBtn.textContent = "踏入修仙界";
+        loginOverlay.style.display = "none";
+        renderHud();
+        renderMarket();
+        notify(`✨ 歡迎【${state.player.name}】踏入修仙界`);
+      });
+
+      sock.on("world:state", (payload) => {
+        state.players = payload.players || [];
+        state.monsters = payload.monsters || [];
+        if (typeof payload.onlineCount === "number") {
+          state.onlineCount = payload.onlineCount;
+        }
+        if (state.player && state.socketId) {
+          const me = state.players.find((pl) => pl.socketId === state.socketId);
+          if (me) {
+            state.player.x = me.x;
+            state.player.y = me.y;
+            state.player.hp = me.hp;
+            state.player.maxHp = me.maxHp;
+            state.player.isDead = me.isDead;
+            renderHud();
+          }
+        }
+      });
+
+      sock.on("player:state", (payload) => {
+        if (payload && payload.player) {
+          state.player = payload.player;
+          renderHud();
+        }
+      });
+
+      sock.on("player:joined", (payload) => {
+        if (typeof payload.onlineCount === "number") {
+          state.onlineCount = payload.onlineCount;
+          renderHud();
+        }
+      });
+
+      sock.on("player:left", (payload) => {
+        if (typeof payload.onlineCount === "number") {
+          state.onlineCount = payload.onlineCount;
+          renderHud();
+        }
+      });
+
+      sock.on("player:choose_class", () => {
+        openModal("classModal");
+      });
+
+      sock.on("player:died", (payload) => {
+        if (payload && payload.state) {
+          state.player = payload.state;
+        }
+        const reasonEl = document.getElementById("deathReason");
+        reasonEl.textContent = payload && payload.killerName
+          ? `你遭到【${payload.killerName}】擊敗，真身受損。`
+          : "你在修仙界中力竭隕落。";
+        renderHud();
+      });
+
+      sock.on("pvp:hit", (payload) => {
+        if (payload && payload.targetSocketId === state.socketId && state.player) {
+          state.player.hp = payload.targetHp;
+          renderHud();
+        }
+      });
+
+      sock.on("market:updated", (payload) => {
+        if (payload && Array.isArray(payload.listings)) {
+          state.listings = payload.listings;
+          renderMarket();
+        }
+      });
+
+      sock.on("game:notify", (payload) => {
+        if (payload && payload.text) {
+          notify(payload.text);
+        }
+      });
+    }
+
+    loginForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = playerNameInput.value.trim();
+      const customId = playerIdInput.value.trim();
+      const url = serverUrlInput.value.trim();
+      if (!name || !url) return;
+      connectToServer(url, name, customId);
+    });
+
+    // 移動輸入收集
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement && ["INPUT", "SELECT"].includes(document.activeElement.tagName)) {
+        return;
+      }
+      state.keys.add(e.key.toLowerCase());
+    });
+
+    window.addEventListener("keyup", (e) => {
+      state.keys.delete(e.key.toLowerCase());
+    });
+
+    document.querySelectorAll(".pad-btn[data-dx]").forEach((btn) => {
+      const dx = Number(btn.getAttribute("data-dx"));
+      const dy = Number(btn.getAttribute("data-dy"));
+      const press = (ev) => {
+        ev.preventDefault();
+        state.padDir = { dx, dy };
+      };
+      const release = () => {
+        state.padDir = { dx: 0, dy: 0 };
+      };
+      btn.addEventListener("pointerdown", press);
+      btn.addEventListener("pointerup", release);
+      btn.addEventListener("pointerleave", release);
+      btn.addEventListener("pointercancel", release);
+    });
+
+    function computeMoveVector() {
+      let dx = state.padDir.dx;
+      let dy = state.padDir.dy;
+      if (state.keys.has("w") || state.keys.has("arrowup")) dy -= 1;
+      if (state.keys.has("s") || state.keys.has("arrowdown")) dy += 1;
+      if (state.keys.has("a") || state.keys.has("arrowleft")) dx -= 1;
+      if (state.keys.has("d") || state.keys.has("arrowright")) dx += 1;
+      return { dx, dy };
+    }
+
+    setInterval(() => {
+      if (!state.socket || !state.connected || !state.player || state.player.isDead) return;
+      const vec = computeMoveVector();
+      if (vec.dx !== state.lastSentMove.dx || vec.dy !== state.lastSentMove.dy) {
+        state.lastSentMove = vec;
+        state.socket.emit("player:move", vec);
+      }
+    }, 60);
+
+    // 點擊其他玩家發動 PvP 攻擊
+    canvas.addEventListener("click", (e) => {
+      if (!state.socket || !state.connected || !state.player || state.player.isDead) return;
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+
+      const camX = state.player.x - rect.width / 2;
+      const camY = state.player.y - rect.height / 2;
+
+      for (const pl of state.players) {
+        if (pl.socketId === state.socketId || pl.isDead) continue;
+        const sx = pl.x - camX;
+        const sy = pl.y - camY;
+        if (Math.hypot(clickX - sx, clickY - sy) <= 28) {
+          const isSword = state.player.playerClass === "劍修";
+          state.socket.emit("pvp:attack", { targetSocketId: pl.socketId, isSword });
+          break;
+        }
+      }
+    });
+
+    // 功能按鈕
+    document.getElementById("breakthroughBtn").addEventListener("click", () => {
+      if (state.socket && state.connected) {
+        state.socket.emit("player:breakthrough");
+      }
+    });
+
+    document.getElementById("pvpToggleBtn").addEventListener("click", () => {
+      if (!state.socket || !state.connected || !state.player) return;
+      state.socket.emit("player:toggle_pvp", { enabled: !state.player.pvpEnabled });
+    });
+
+    document.getElementById("bagBtn").addEventListener("click", () => openModal("bagModal"));
+    document.getElementById("marketBtn").addEventListener("click", () => openModal("marketModal"));
+
+    document.getElementById("listCardForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!state.socket || !state.connected) return;
+      const itemName = document.getElementById("sellCardSelect").value;
+      const price = Number(document.getElementById("sellPriceInput").value);
+      state.socket.emit("market:list", { itemName, price });
+    });
+
+    document.getElementById("chooseSwordBtn").addEventListener("click", () => {
+      if (state.socket && state.connected) {
+        state.socket.emit("player:select_class", { chosenClass: "劍修" });
+        closeModal("classModal");
+      }
+    });
+
+    document.getElementById("chooseBodyBtn").addEventListener("click", () => {
+      if (state.socket && state.connected) {
+        state.socket.emit("player:select_class", { chosenClass: "體修" });
+        closeModal("classModal");
+      }
+    });
+
+    document.getElementById("revivePhoenixBtn").addEventListener("click", () => {
+      if (state.socket && state.connected) {
+        state.socket.emit("player:revive", { usePhoenixCard: true });
+      }
+    });
+
+    document.getElementById("reviveNormalBtn").addEventListener("click", () => {
+      if (state.socket && state.connected) {
+        state.socket.emit("player:revive", { usePhoenixCard: false });
+      }
+    });
+
+    // 畫布渲染迴圈
+    function drawWorld() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.fillStyle = "#0b1120";
+      ctx.fillRect(0, 0, w, h);
+
+      const p = state.player;
+      const camX = p ? p.x - w / 2 : 5000 - w / 2;
+      const camY = p ? p.y - h / 2 : 5000 - h / 2;
+
+      // 網格背景
+      const gridSize = 100;
+      const startX = Math.floor(camX / gridSize) * gridSize;
+      const startY = Math.floor(camY / gridSize) * gridSize;
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+      ctx.lineWidth = 1;
+      for (let gx = startX; gx <= camX + w + gridSize; gx += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(gx - camX, 0);
+        ctx.lineTo(gx - camX, h);
+        ctx.stroke();
+      }
+      for (let gy = startY; gy <= camY + h + gridSize; gy += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy - camY);
+        ctx.lineTo(w, gy - camY);
+        ctx.stroke();
+      }
+
+      // 世界邊界框
+      ctx.strokeStyle = "rgba(248, 113, 113, 0.55)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(20 - camX, 95 - camY, state.world.width - 40, state.world.height - 115);
+
+      // 繪製妖獸
+      for (const m of state.monsters || []) {
+        const mx = m.x - camX;
+        const my = m.y - camY;
+        if (mx < -60 || mx > w + 60 || my < -60 || my > h + 60) continue;
+
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(mx, my, 15, 0, Math.PI * 2);
+        ctx.fill();
+
+        const ratio = Math.max(0, Math.min(1, Number(m.hpRatio || 0)));
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.fillRect(mx - 18, my - 25, 36, 5);
+        ctx.fillStyle = "#f97316";
+        ctx.fillRect(mx - 18, my - 25, 36 * ratio, 5);
+      }
+
+      // 繪製線上玩家
+      for (const pl of state.players || []) {
+        const px = pl.x - camX;
+        const py = pl.y - camY;
+        if (px < -80 || px > w + 80 || py < -80 || py > h + 80) continue;
+
+        const isMe = pl.socketId === state.socketId;
+        ctx.fillStyle = isMe ? "#38bdf8" : "#a855f7";
+        ctx.beginPath();
+        ctx.arc(px, py, 17, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.lineWidth = isMe ? 3 : 1.5;
+        ctx.strokeStyle = isMe ? "#fef08a" : "#e2e8f0";
+        ctx.stroke();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "600 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${pl.name} [${pl.realm}]`, px, py - 24);
+      }
+
+      requestAnimationFrame(drawWorld);
+    }
+
+    requestAnimationFrame(drawWorld);
+  </script>
+</body>
+</html>
