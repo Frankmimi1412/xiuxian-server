@@ -543,7 +543,41 @@ app.post("/api/admin/market/force_cancel", requireAdmin, (req, res) => {
   addAuditLog(req.admin.email, "下架掛單", detail);
   return res.json({ ok: true, detail });
 });
+// 後臺動態設定場上怪物總數（可增加或減少）
+app.post("/api/admin/monsters/set", requireAdmin, (req, res) => {
+  const targetCount = Math.floor(Number((req.body && req.body.count) ?? MONSTER_COUNT));
+  if (!Number.isFinite(targetCount) || targetCount < 0 || targetCount > 200) {
+    return res.status(400).json({ ok: false, error: "怪物數量需介於 0 到 200 之間" });
+  }
 
+  while (monsters.length < targetCount) {
+    monsters.push(spawnMonster(monsters.length));
+  }
+
+  if (monsters.length > targetCount) {
+    monsters.length = targetCount;
+  }
+
+  // 重新整理 id 避免重複
+  monsters.forEach((m, idx) => {
+    m.id = "m_" + idx;
+  });
+
+  io.emit("world:state", {
+    players: Array.from(onlinePlayers.values())
+      .map((op) => {
+        const acc = accounts.get(op.playerId);
+        return acc ? serializePublicPlayer(acc, op.socketId) : null;
+      })
+      .filter(Boolean),
+    monsters: monsters.map(serializePublicMonster),
+    onlineCount: onlinePlayers.size,
+  });
+
+  const detail = `將場上怪物總數調整為 ${monsters.length} 隻`;
+  addAuditLog(req.admin.email, "調整怪物數量", detail);
+  return res.json({ ok: true, count: monsters.length, detail });
+});
 // ---------------------------------------------------------------------------
 // 5. 玩家端交易所 REST API
 // ---------------------------------------------------------------------------
