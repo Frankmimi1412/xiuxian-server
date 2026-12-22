@@ -11,6 +11,7 @@ app.use(express.json());
 
 const WORLD_WIDTH = 10000;
 const WORLD_HEIGHT = 10000;
+const MONSTER_COUNT = 50;
 const ZONE_SIZE = 200;
 const ZONE_COLS = WORLD_WIDTH / ZONE_SIZE; // 50
 const ZONE_ROWS = WORLD_HEIGHT / ZONE_SIZE; // 50
