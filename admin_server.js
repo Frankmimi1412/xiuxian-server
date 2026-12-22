@@ -9,10 +9,94 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const PORT = process.env.PORT || 3000;
 const WORLD_WIDTH = 10000;
 const WORLD_HEIGHT = 10000;
-const MONSTER_COUNT = 50;
+const ZONE_SIZE = 200;
+const ZONE_COLS = WORLD_WIDTH / ZONE_SIZE; // 50
+const ZONE_ROWS = WORLD_HEIGHT / ZONE_SIZE; // 50
+const MAX_MONSTERS_PER_ZONE = 3;
+const PLAYER_MOVE_SPEED = 12.5; // 5 倍移速（原 2.5）
+
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+function randomInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function getZoneCoords(x, y) {
+  const zx = clamp(Math.floor(x / ZONE_SIZE), 0, ZONE_COLS - 1);
+  const zy = clamp(Math.floor(y / ZONE_SIZE), 0, ZONE_ROWS - 1);
+  return { zx, zy, key: `${zx}_${zy}` };
+}
+
+function getZonePlayerCount(zx, zy, onlinePlayers, accounts) {
+  let count = 0;
+  for (const [, op] of onlinePlayers.entries()) {
+    const acc = accounts.get(op.playerId);
+    if (!acc || acc.isDead || acc.isBanned) continue;
+    const z = getZoneCoords(acc.x, acc.y);
+    if (z.zx === zx && z.zy === zy) count++;
+  }
+  return count;
+}
+
+function getMonsterProbabilitiesByPlayerCount(playerCount) {
+  if (playerCount <= 1) return [0.03, 0.37, 0.6, 4, 95];
+  if (playerCount === 2) return [0.06, 0.74, 1.2, 8, 90];
+  if (playerCount === 3) return [0.12, 1.48, 2.4, 16, 80];
+  if (playerCount === 4) return [0.24, 2.96, 4.8, 32, 60];
+  if (playerCount === 5) return [0.48, 5.92, 9.6, 64, 20];
+  if (playerCount === 6) return [1, 10, 20, 69, 0];
+  if (playerCount === 7) return [5, 15, 25, 50, 0];
+  if (playerCount === 8) return [10, 40, 50, 0, 0];
+  if (playerCount === 9) return [20, 70, 10, 0, 0];
+  if (playerCount === 10) return [50, 50, 0, 0, 0];
+  return [100, 0, 0, 0, 0];
+}
+
+function respawnPlayerRandomly(acc, usePhoenixCard = false) {
+  if (!usePhoenixCard) {
+    acc.realm = "凡人";
+    acc.attack = 1;
+    acc.playerClass = null;
+    acc.maxHp = 150;
+  }
+  acc.hp = acc.maxHp;
+  acc.x = randomInt(100, WORLD_WIDTH - 100);
+  acc.y = randomInt(120, WORLD_HEIGHT - 100);
+  acc.isDead = false;
+}
+
+function tickWorld({ onlinePlayers, accounts, monsters, spawnMonsterInZone, tickCounter }) {
+  // 1. 玩家移動（5 倍速）
+  for (const [, op] of onlinePlayers.entries()) {
+    const acc = accounts.get(op.playerId);
+    if (!acc || acc.isDead || acc.isBanned) continue;
+    acc.x = clamp(acc.x + op.inputDx * PLAYER_MOVE_SPEED, 20, WORLD_WIDTH - 20);
+    acc.y = clamp(acc.y + op.inputDy * PLAYER_MOVE_SPEED, 95, WORLD_HEIGHT - 20);
+  }
+
+  // 2. 每 10 秒（50ms * 200）檢查 2500 區域並補怪至上限 3
+  if (tickCounter % 200 === 0) {
+    const zoneCounts = new Map();
+    for (const m of monsters) {
+      const z = getZoneCoords(m.x, m.y);
+      zoneCounts.set(z.key, (zoneCounts.get(z.key) || 0) + 1);
+    }
+    for (let zy = 0; zy < ZONE_ROWS; zy++) {
+      for (let zx = 0; zx < ZONE_COLS; zx++) {
+        const key = `${zx}_${zy}`;
+        const cur = zoneCounts.get(key) || 0;
+        if (cur < MAX_MONSTERS_PER_ZONE) {
+          monsters.push(spawnMonsterInZone(zx, zy));
+          zoneCounts.set(key, cur + 1);
+        }
+      }
+    }
+  }
+}
 
 // ---------------------------------------------------------------------------
 // 管理員帳號密碼與 Token 設定
