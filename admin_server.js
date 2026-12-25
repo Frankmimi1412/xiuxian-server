@@ -11,7 +11,6 @@ app.use(express.json());
 
 const WORLD_WIDTH = 10000;
 const WORLD_HEIGHT = 10000;
-const MONSTER_COUNT = 50;
 const ZONE_SIZE = 200;
 const ZONE_COLS = WORLD_WIDTH / ZONE_SIZE; // 50
 const ZONE_ROWS = WORLD_HEIGHT / ZONE_SIZE; // 50
@@ -233,13 +232,6 @@ function rollCardDrop() {
   return null;
 }
 
-function randomInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function clamp(val, min, max) {
-  return Math.max(min, Math.min(max, val));
-}
 
 // ---------------------------------------------------------------------------
 // 2. 記憶體狀態與玩家/交易所儲存
@@ -353,8 +345,56 @@ function spawnMonster(index, avoidX = null, avoidY = null) {
   };
 }
 
-for (let i = 0; i < MONSTER_COUNT; i++) {
-  monsters.push(spawnMonster(i));
+function spawnMonsterInZone(zx, zy) {
+  const minX = Math.max(25, zx * ZONE_SIZE + 10);
+  const maxX = Math.min(WORLD_WIDTH - 25, (zx + 1) * ZONE_SIZE - 10);
+  const minY = Math.max(100, zy * ZONE_SIZE + 10);
+  const maxY = Math.min(WORLD_HEIGHT - 25, (zy + 1) * ZONE_SIZE - 10);
+  const x = randomInt(minX, Math.max(minX, maxX));
+  const y = randomInt(minY, Math.max(minY, maxY));
+  const playerCount = getZonePlayerCount(zx, zy, onlinePlayers, accounts);
+  const [pKing, pPres, pGen, pSoldier] = getMonsterProbabilitiesByPlayerCount(playerCount);
+  const r = Math.random() * 100;
+  let tier;
+  if (r < pKing) {
+    const dmg = randomInt(1000000, 10000000);
+    tier = { rank: "妖王", damage: dmg, maxHp: dmg * 100, gold: 1000000 };
+  } else if (r < pKing + pPres) {
+    const dmg = randomInt(100000, 1000000);
+    tier = { rank: "大統領", damage: dmg, maxHp: dmg * 100, gold: 100000 };
+  } else if (r < pKing + pPres + pGen) {
+    const dmg = randomInt(1000, 100000);
+    tier = { rank: "妖將", damage: dmg, maxHp: dmg * 100, gold: 10000 };
+  } else if (r < pKing + pPres + pGen + pSoldier) {
+    const dmg = randomInt(10, 1000);
+    tier = { rank: "妖兵", damage: dmg, maxHp: dmg * 100, gold: 100 };
+  } else {
+    tier = { rank: "野獸", damage: 1, maxHp: 100, gold: 1 };
+  }
+  return {
+    id: "m_" + (monsters.length + Math.floor(Math.random() * 100000)),
+    x,
+    y,
+    hp: tier.maxHp,
+    maxHp: tier.maxHp,
+    speed: 2.5,
+    rank: tier.rank,
+    damage: tier.damage,
+    gold: tier.gold,
+    wanderTimer: 0,
+    dx: 0,
+    dy: 0,
+  };
+}
+
+const MONSTER_COUNT = ZONE_COLS * ZONE_ROWS * 2;
+for (let zy = 0; zy < ZONE_ROWS; zy++) {
+  for (let zx = 0; zx < ZONE_COLS; zx++) {
+    const cnt = randomInt(1, MAX_MONSTERS_PER_ZONE);
+    for (let k = 0; k < cnt; k++) {
+      monsters.push(spawnMonsterInZone(zx, zy));
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -632,8 +672,8 @@ app.post("/api/admin/market/force_cancel", requireAdmin, (req, res) => {
 // 後臺動態設定場上怪物總數（可增加或減少）
 app.post("/api/admin/monsters/set", requireAdmin, (req, res) => {
   const targetCount = Math.floor(Number((req.body && req.body.count) ?? MONSTER_COUNT));
-  if (!Number.isFinite(targetCount) || targetCount < 0 || targetCount > 200) {
-    return res.status(400).json({ ok: false, error: "怪物數量需介於 0 到 200 之間" });
+  if (!Number.isFinite(targetCount) || targetCount < 0 || targetCount > 7500) {
+    return res.status(400).json({ ok: false, error: "怪物數量需介於 0 到 7500 之間" });
   }
 
   while (monsters.length < targetCount) {
@@ -929,8 +969,8 @@ io.on("connection", (socket) => {
       }
       acc.inventory["九轉鳳凰卡"] -= 1;
       acc.hp = acc.maxHp;
-      acc.x = 5000;
-      acc.y = 5000;
+      acc.x = randomInt(100, WORLD_WIDTH - 100);
+      acc.y = randomInt(120, WORLD_HEIGHT - 100);
       acc.isDead = false;
     } else {
       acc.realm = "凡人";
@@ -939,8 +979,8 @@ io.on("connection", (socket) => {
       acc.maxHp = INITIAL_MAX_HP;
       acc.hp = INITIAL_MAX_HP;
       acc.hpRegenRate = 1 / 60;
-      acc.x = 5000;
-      acc.y = 5000;
+      acc.x = randomInt(100, WORLD_WIDTH - 100);
+      acc.y = randomInt(120, WORLD_HEIGHT - 100);
       acc.isDead = false;
     }
     socket.emit("player:state", { player: serializePrivateState(acc) });
@@ -1030,7 +1070,7 @@ let tickCounter = 0;
 
 setInterval(() => {
   tickCounter++;
-  const speed = 2.5;
+  const speed = PLAYER_MOVE_SPEED;
 
   for (const [, op] of onlinePlayers.entries()) {
     const acc = accounts.get(op.playerId);
@@ -1114,9 +1154,14 @@ setInterval(() => {
         io.to(nearestOp.socketId).emit("player:state", {
           player: serializePrivateState(nearestPlayer),
         });
-        monsters[i] = spawnMonster(i, nearestPlayer.x, nearestPlayer.y);
+        const z = getZoneCoords(m.x, m.y);
+        monsters[i] = spawnMonsterInZone(z.zx, z.zy);
       }
     }
+  }
+ 
+  if (tickCounter % 200 === 0) {
+    tickWorld({ onlinePlayers, accounts, monsters, spawnMonsterInZone, tickCounter });
   }
 
   if (tickCounter % 2 === 0) {
