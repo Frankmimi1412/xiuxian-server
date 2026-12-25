@@ -9,6 +9,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+const PORT = process.env.PORT || 3000;
 const WORLD_WIDTH = 10000;
 const WORLD_HEIGHT = 10000;
 const ZONE_SIZE = 200;
