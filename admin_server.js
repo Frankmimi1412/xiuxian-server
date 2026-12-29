@@ -1194,7 +1194,7 @@ app.get("/admin", (req, res) => {
 
 // 提供玩家端遊玩網頁
 app.get("/play", (req, res) => {
-  res.sendFile(path.join(__dirname, "play.html"));
+  res.sendFile(path.join(__dirname, "game_client.html"));
 });
 
 server.listen(PORT, () => {

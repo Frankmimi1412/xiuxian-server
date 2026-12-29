@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>修仙世界 - 遊玩畫面</title>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #0f172a; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const WORLD_WIDTH = 10000;
+    const WORLD_HEIGHT = 10000;
+    const ZONE_SIZE = 200;
+
+    const zoneBgImg = new Image();
+    let zoneBgLoaded = false;
+    zoneBgImg.onload = () => { zoneBgLoaded = true; };
+    zoneBgImg.src = "./Home%20Screen.jpg";
+
+    let players = [];
+    let monsters = [];
+    let selfId = null;
+    let camX = 4500;
+    let camY = 4500;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const socket = io();
+    socket.emit("player:join", { name: "道友" });
+
+    socket.on("game:init", (data) => {
+      selfId = data.socketId;
+      players = data.players || [];
+      monsters = data.monsters || [];
+      if (data.player) {
+        camX = data.player.x - canvas.width / 2;
+        camY = data.player.y - canvas.height / 2;
+      }
+    });
+
+    socket.on("world:state", (data) => {
+      players = data.players || [];
+      monsters = data.monsters || [];
+      const me = players.find((p) => p.socketId === selfId);
+      if (me) {
+        camX = me.x - canvas.width / 2;
+        camY = me.y - canvas.height / 2;
+      }
+    });
+
+    const keys = new Set();
+    window.addEventListener("keydown", (e) => keys.add(e.key.toLowerCase()));
+    window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+
+    setInterval(() => {
+      let dx = 0, dy = 0;
+      if (keys.has("w") || keys.has("arrowup")) dy -= 1;
+      if (keys.has("s") || keys.has("arrowdown")) dy += 1;
+      if (keys.has("a") || keys.has("arrowleft")) dx -= 1;
+      if (keys.has("d") || keys.has("arrowright")) dx += 1;
+      socket.emit("player:move", { dx, dy });
+    }, 50);
+
+    function drawZoneBackgrounds() {
+      const maxCol = Math.floor(WORLD_WIDTH / ZONE_SIZE) - 1;
+      const maxRow = Math.floor(WORLD_HEIGHT / ZONE_SIZE) - 1;
+      const startCol = Math.max(0, Math.floor(camX / ZONE_SIZE));
+      const endCol = Math.min(maxCol, Math.floor((camX + canvas.width) / ZONE_SIZE));
+      const startRow = Math.max(0, Math.floor(camY / ZONE_SIZE));
+      const endRow = Math.min(maxRow, Math.floor((camY + canvas.height) / ZONE_SIZE));
+
+      for (let zy = startRow; zy <= endRow; zy++) {
+        for (let zx = startCol; zx <= endCol; zx++) {
+          const x = zx * ZONE_SIZE;
+          const y = zy * ZONE_SIZE;
+          if (zoneBgLoaded) {
+            ctx.drawImage(
+              zoneBgImg,
+              0, 0,
+              zoneBgImg.naturalWidth || 800,
+              zoneBgImg.naturalHeight || 800,
+              x, y, ZONE_SIZE, ZONE_SIZE
+            );
+          } else {
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(x, y, ZONE_SIZE, ZONE_SIZE);
+          }
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x, y, ZONE_SIZE, ZONE_SIZE);
+        }
+      }
+
+      ctx.fillStyle = "rgba(2, 6, 23, 0.25)";
+      ctx.fillRect(camX, camY, canvas.width, canvas.height);
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(-camX, -camY);
+
+      drawZoneBackgrounds();
+
+      for (const m of monsters) {
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (const p of players) {
+        ctx.fillStyle = p.socketId === selfId ? "#38bdf8" : "#facc15";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(p.name || "玩家", p.x, p.y - 24);
+      }
+
+      ctx.restore();
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
